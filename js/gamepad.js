@@ -364,9 +364,12 @@ class Gamepad {
         this.pollGamepads();
 
         for (let index = 0; index < this.gamepads.length; index++) {
+            // after a disconnection, wait for the same gamepad, or for the virtual one
+            // wherever it comes back (on Linux, it's a new device with a new index)
             if (
                 null !== this.disconnectedIndex &&
-                index !== this.disconnectedIndex
+                index !== this.disconnectedIndex &&
+                !this.isVirtualGamepad(index)
             )
                 continue;
 
@@ -406,13 +409,26 @@ class Gamepad {
     }
 
     /**
+     * Whether the gamepad at this index is Game Gremlin's virtual one. On Linux it's named, and the
+     * browser also lists the real controllers it copies, so it can be at any index. On Windows, HidHide
+     * hides real controllers and the virtual one, a plain Xbox 360 controller, gets the first slot.
+     *
+     * @param {int} index
+     */
+    isVirtualGamepad(index) {
+        const gamepads = Array.from(this.getNavigatorGamepads()).filter(Boolean);
+        const named = gamepads.find((gamepad) => gamepad.id.includes("Game Gremlin Virtual"));
+        return named ? named.index === index : index === 0;
+    }
+
+    /**
      * Sets a gamepad as active from its index
      *
      * @param {int} index
      */
     map(index) {
-        // ensure a gamepad need to be mapped
-        if ("undefined" === typeof index || index !== 0) return;
+        // ensure a gamepad need to be mapped, and that it's Game Gremlin's virtual one
+        if ("undefined" === typeof index || !this.isVirtualGamepad(index)) return;
 
         // hide the help messages
         this.hideInstructions(true);
